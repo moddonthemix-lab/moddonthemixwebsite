@@ -30,9 +30,15 @@ if(action==='upload'||action==='download'){
  if(!result.meta.changes){await env.PROJECTS_BUCKET.delete(key);return out({error:'Product changed during upload'},409)}
  return out({ok:true});
  }
+ if(request.method==='GET'&&action==='export-orders'){
+ const rows=await env.DB.prepare("SELECT o.id,o.email,o.status,o.total_cents,o.created_at,COALESCE((SELECT GROUP_CONCAT(CASE i.product_id WHEN 'starter' THEN 'MODD Free' WHEN 'essentials' THEN 'MODD Essential' ELSE p.title END, ', ') FROM template_order_items i JOIN template_products p ON p.id=i.product_id WHERE i.order_id=o.id),'') AS products,(SELECT COUNT(*) FROM template_order_items WHERE order_id=o.id) AS item_count FROM template_orders o ORDER BY o.created_at DESC,o.id DESC").all();
+ const cell=v=>{let s=String(v??'');if(/^[\s\u0000-\u001f]*[=+\-@]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'};
+ const csv=[['Order ID','Email','Templates','Item count','Status','Total USD','Created UTC','Marketing consent'],...rows.results.map(o=>[o.id,o.email,o.products,o.item_count,o.status,(o.total_cents/100).toFixed(2),o.created_at,'Not recorded'])].map(row=>row.map(cell).join(',')).join('\r\n');
+ return new Response('\uFEFF'+csv,{headers:{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="modd-template-orders.csv"','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+ }
  if(request.method==='GET'){
  const products=await env.DB.prepare('SELECT id,title,price_cents,active,requirements,CASE WHEN object_key IS NULL THEN 0 ELSE 1 END AS has_file FROM template_products WHERE id IN (\'starter\',\'essentials\',\'elite\',\'custom\') ORDER BY price_cents').all();
- const orders=await env.DB.prepare('SELECT id,email,status,total_cents,created_at FROM template_orders ORDER BY created_at DESC LIMIT 100').all();
+ const orders=await env.DB.prepare("SELECT o.id,o.email,o.status,o.total_cents,o.created_at,COALESCE((SELECT GROUP_CONCAT(CASE i.product_id WHEN 'starter' THEN 'MODD Free' WHEN 'essentials' THEN 'MODD Essential' ELSE p.title END, ', ') FROM template_order_items i JOIN template_products p ON p.id=i.product_id WHERE i.order_id=o.id),'') AS products,(SELECT COUNT(*) FROM template_order_items WHERE order_id=o.id) AS item_count FROM template_orders o ORDER BY o.created_at DESC,o.id DESC LIMIT 100").all();
  const performance=await env.DB.prepare("SELECT COUNT(*) AS orders,COUNT(DISTINCT lower(email)) AS customers,COALESCE(SUM(CASE WHEN status='fulfilled' AND total_cents=0 THEN 1 ELSE 0 END),0) AS free_claims,COALESCE(SUM(CASE WHEN status IN ('paid','fulfilled') AND total_cents>0 THEN 1 ELSE 0 END),0) AS paid_orders,COALESCE(SUM(CASE WHEN status IN ('paid','fulfilled') THEN total_cents ELSE 0 END),0) AS paid_cents FROM template_orders").first();
  const breakdown=await env.DB.prepare("SELECT i.product_id,COUNT(*) AS claims,COALESCE(SUM(i.price_cents),0) AS paid_cents FROM template_order_items i JOIN template_orders o ON o.id=i.order_id WHERE o.status IN ('paid','fulfilled') GROUP BY i.product_id").all();
  return out({performance,breakdown:breakdown.results,products:products.results.map(p=>({...p,title:({starter:'MODD Free',essentials:'MODD Essential'})[p.id]||p.title})),orders:orders.results});
