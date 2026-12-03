@@ -48,7 +48,7 @@ export async function onRequest({request,env}){
  const v=await db.prepare('SELECT * FROM template_versions WHERE id=? AND product_id=?').bind(d.version,pid).first();if(!valid(v?.object_key))return out({error:'Version missing'},404);
  if(action==='restore-version'){
  if(!await bucket.head(v.object_key))return out({error:'ZIP missing'},404);
- const result=await db.prepare('UPDATE template_products SET object_key=?,active=0 WHERE id=? AND object_key IS ?').bind(v.object_key,pid,p.object_key).run();return result.meta.changes?out({ok:true}):out({error:'Product changed'},409);
+ const result=await db.prepare('UPDATE template_products SET object_key=?,active=0 WHERE id=? AND object_key IS ? AND EXISTS(SELECT 1 FROM template_versions WHERE id=? AND object_key=?)').bind(v.object_key,pid,p.object_key,v.id,v.object_key).run();return result.meta.changes?out({ok:true}):out({error:'Product changed'},409);
  }
  if(action==='delete-version'){
  if(d.confirm!==v.id)return out({error:'Confirmation required'},400);
