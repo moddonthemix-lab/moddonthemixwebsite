@@ -13,10 +13,11 @@ if(d.action==='list'){const rows=await db.prepare('SELECT * FROM square_template
 if(d.action==='verify'){
 const a=await db.prepare('SELECT * FROM square_template_sandbox WHERE id=?').bind(d.id).first();if(!a?.square_order_id)return out({error:'Test order missing'},404);
 const {order}=await api('orders/'+encodeURIComponent(a.square_order_id));
-if(order?.state!=='COMPLETED'||order.location_id!==env.SQUARE_SANDBOX_LOCATION_ID||order.total_money?.amount!==a.amount||order.total_money?.currency!=='USD')return out({state:'pending'});
-const tenders=order.tenders||[];if(tenders.length!==1||!tenders[0].payment_id)return out({state:'pending'});
+const diagnostic={order_state:order?.state??null,order_location_matches:order?.location_id===env.SQUARE_SANDBOX_LOCATION_ID,expected_cents:a.amount,order_cents:order?.total_money?.amount??null,order_currency:order?.total_money?.currency??null,tender_count:order?.tenders?.length||0};
+if(order?.state!=='COMPLETED'||!diagnostic.order_location_matches||diagnostic.order_cents!==a.amount||diagnostic.order_currency!=='USD')return out({state:'pending',reason:'Order verification mismatch',diagnostic});
+const tenders=order.tenders||[];if(tenders.length!==1||!tenders[0].payment_id)return out({state:'pending',reason:'Expected one tender with payment ID',diagnostic:{...diagnostic,tender_has_payment_id:!!tenders[0]?.payment_id}});
 const {payment:p}=await api('payments/'+encodeURIComponent(tenders[0].payment_id));
-if(p?.status!=='COMPLETED'||p.order_id!==a.square_order_id||p.location_id!==env.SQUARE_SANDBOX_LOCATION_ID||p.amount_money?.amount!==a.amount||p.amount_money?.currency!=='USD'||(p.refunded_money?.amount||0)!==0)return out({state:'pending'});
+if(p?.status!=='COMPLETED'||p.order_id!==a.square_order_id||p.location_id!==env.SQUARE_SANDBOX_LOCATION_ID||p.amount_money?.amount!==a.amount||p.amount_money?.currency!=='USD'||(p.refunded_money?.amount||0)!==0)return out({state:'pending',reason:'Payment verification mismatch',diagnostic:{...diagnostic,payment_status:p?.status??null,payment_order_matches:p?.order_id===a.square_order_id,payment_location_matches:p?.location_id===env.SQUARE_SANDBOX_LOCATION_ID,payment_cents:p?.amount_money?.amount??null,payment_currency:p?.amount_money?.currency??null,refunded_cents:p?.refunded_money?.amount||0}});
 await db.prepare("UPDATE square_template_sandbox SET state='verified',payment_id=? WHERE id=?").bind(p.id,a.id).run();return out({state:'verified',test_only:true});
 }
 if(d.action!=='create'||!['essentials','elite','custom'].includes(d.product_id))return out({error:'Invalid test product'},400);
