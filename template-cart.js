@@ -1,16 +1,10 @@
 (()=>{'use strict';
 const products=[['starter','MODD Free',0],['essentials','MODD Essential',3999],['elite','MODD Elite',14999],['custom','MODD Custom',24999]];
-const selected=new Set();try{const stored=JSON.parse(localStorage.getItem('modd_template_cart_v1')||'[]');if(Array.isArray(stored))for(const p of products)if(stored.includes(p[0]))selected.add(p[0])}catch{}
-const money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(n/100);
-const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n};
 const cart=document.getElementById('template-cart');if(!cart)return;
-const buttons=[];
-function render(){try{localStorage.setItem('modd_template_cart_v1',JSON.stringify([...selected]))}catch{}
-cart.replaceChildren(el('h2','Your template cart'),el('p','Preview only — orders and payments are not open yet.'));
-let total=0;for(const p of products.filter(p=>selected.has(p[0]))){total+=p[2];const row=el('div');row.className='cart-row';row.append(el('span',p[1]+' · '+money(p[2])));const remove=el('button','Remove');remove.type='button';remove.onclick=()=>{selected.delete(p[0]);render()};row.append(remove);cart.append(row)}
-if(!selected.size)cart.append(el('p','Select a template above to preview your order.'));
-cart.append(el('h3','Subtotal: '+money(total)),el('p','Final compatibility, licensing and any applicable tax will be confirmed before launch.'));
-const checkout=el('a','Preview checkout');checkout.href='/template-checkout.html';if(selected.size)cart.append(checkout);
-for(const [b,p] of buttons){b.textContent=selected.has(p[0])?'Remove from cart':'Add to preview cart';b.setAttribute('aria-pressed',String(selected.has(p[0])))}}
-document.querySelectorAll('.product').forEach((node,i)=>{const p=products[i];if(!p)return;const b=el('button');b.type='button';b.className='template-add';b.onclick=()=>{selected.has(p[0])?selected.delete(p[0]):selected.add(p[0]);render()};node.querySelector('.body').append(b);buttons.push([b,p])});render();fetch('/api/template-catalog',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(d=>{for(const p of products){const live=d.products.find(x=>x.id===p[0]);if(live)p[2]=live.price_cents}document.querySelectorAll('.product .price').forEach((n,i)=>{if(products[i])n.textContent=products[i][2]===0?'FREE':money(products[i][2])});render()}).catch(()=>{});
+const el=(tag,t)=>{const n=document.createElement(tag);if(t!==undefined)n.textContent=t;return n};
+const money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(n/100);
+let available=false;const cards=[];
+document.querySelectorAll('.product').forEach((card,i)=>{const p=products[i];if(!p)return;const status=card.querySelector('.status'),b=el('button',i===0?'Checking availability…':'Coming soon');b.type='button';b.className='template-add';b.disabled=true;b.onclick=()=>{if(i!==0||!available)return;try{localStorage.setItem('modd_template_cart_v1',JSON.stringify(['starter']))}catch{cart.textContent='Please enable browser storage to continue.';return}location.href='/template-checkout.html'};card.querySelector('.body').append(b);cards.push({p,status,b,card});if(i===0)status.textContent='CHECKING AVAILABILITY'});
+cart.replaceChildren(el('h2','Template availability'),el('p','Checking the current catalog…'));
+(async()=>{try{const r=await fetch('/api/template-catalog',{cache:'no-store'});if(!r.ok)throw Error();const d=await r.json();for(const {p,status,b,card} of cards){const live=d.products.find(x=>x.id===p[0]);if(live)card.querySelector('.price').textContent=live.price_cents===0?'FREE':money(live.price_cents);if(p[0]==='starter'){available=!!live?.free_available;status.textContent=available?'AVAILABLE · FREE DOWNLOAD':'COMING SOON';b.textContent=available?'Download free template':'Coming soon';b.disabled=!available}}cart.replaceChildren(el('h2','Template availability'),el('p',available?'MODD Free is available. Register your email and accept the license to download. Paid templates are coming soon.':'Templates are not available for download yet.'))}catch{for(const {p,status,b} of cards){if(p[0]==='starter'){status.textContent='AVAILABILITY UNCONFIRMED';b.textContent='Try refreshing';b.disabled=true}}cart.replaceChildren(el('p','Unable to check availability. Please refresh and try again.'))}})();
 })();
