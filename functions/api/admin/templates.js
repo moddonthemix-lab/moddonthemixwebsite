@@ -52,9 +52,10 @@ export async function onRequest({request,env}){
  const result=await db.prepare('UPDATE template_products SET object_key=?,active=0 WHERE id=? AND object_key IS ? AND EXISTS(SELECT 1 FROM template_versions WHERE id=? AND object_key=?)').bind(v.object_key,pid,p.object_key,v.id,v.object_key).run();return result.meta.changes?out({ok:true}):out({error:'Product changed'},409);
  }
  if(action==='delete-version'){
+ await db.prepare("CREATE TABLE IF NOT EXISTS square_template_orders (id TEXT PRIMARY KEY REFERENCES template_orders(id), product_id TEXT NOT NULL, object_key TEXT, token_hash TEXT NOT NULL UNIQUE, square_order_id TEXT UNIQUE, payment_id TEXT UNIQUE, expires_at TEXT, license_version TEXT NOT NULL)").run();
  if(d.confirm!==v.id)return out({error:'Confirmation required'},400);
  // Remove the version record atomically only if it is not the assigned file.
- const result=await db.prepare('DELETE FROM template_versions WHERE id=? AND NOT EXISTS(SELECT 1 FROM template_products WHERE object_key=?)').bind(v.id,v.object_key).run();if(!result.meta.changes)return out({error:'Detach the current file first'},409);
+ const result=await db.prepare('DELETE FROM template_versions WHERE id=? AND NOT EXISTS(SELECT 1 FROM template_products WHERE object_key=?) AND NOT EXISTS(SELECT 1 FROM square_template_orders WHERE object_key=?)').bind(v.id,v.object_key,v.object_key).run();if(!result.meta.changes)return out({error:'Detach the current file first; purchased versions cannot be deleted'},409);
  try{await bucket.delete(v.object_key)}catch(e){await db.prepare('INSERT OR IGNORE INTO template_versions(id,product_id,object_key,label,created_at) VALUES(?,?,?,?,?)').bind(v.id,pid,v.object_key,v.label,v.created_at).run();throw e}return out({ok:true});
  }
  }
