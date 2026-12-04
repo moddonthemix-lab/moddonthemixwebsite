@@ -9,7 +9,7 @@ const db=env.DB;
 await db.prepare("CREATE TABLE IF NOT EXISTS square_template_sandbox (id TEXT PRIMARY KEY, product_id TEXT NOT NULL, amount INTEGER NOT NULL, square_order_id TEXT UNIQUE, payment_id TEXT UNIQUE, state TEXT NOT NULL DEFAULT 'pending', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
 const api=async(path,body)=>{const r=await fetch('https://connect.squareupsandbox.com/v2/'+path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+env.SQUARE_SANDBOX_ACCESS_TOKEN,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});if(!r.ok)throw Error('Square API '+r.status);return r.json()};
 const d=await request.json();
-if(d.action==='list'){const rows=await db.prepare('SELECT * FROM square_template_sandbox ORDER BY created_at DESC LIMIT 30').all();return out({attempts:rows.results})}
+if(d.action==='list'){await db.prepare("CREATE TABLE IF NOT EXISTS square_sandbox_customers (id TEXT PRIMARY KEY REFERENCES square_template_sandbox(id), email TEXT NOT NULL, object_key TEXT, token_hash TEXT NOT NULL UNIQUE, expires_at TEXT NOT NULL, license_version TEXT NOT NULL)").run();const rows=await db.prepare('SELECT s.*,c.email AS customer_email,c.expires_at AS access_expires_at FROM square_template_sandbox s LEFT JOIN square_sandbox_customers c ON c.id=s.id ORDER BY s.created_at DESC LIMIT 30').all();return out({attempts:rows.results})}
 if(d.action==='verify'){
 const a=await db.prepare('SELECT * FROM square_template_sandbox WHERE id=?').bind(d.id).first();if(!a?.square_order_id)return out({error:'Test order missing'},404);
 const {order}=await api('orders/'+encodeURIComponent(a.square_order_id));
