@@ -9,6 +9,7 @@ const d=JSON.parse(raw),email=String(d.email||'').trim().toLowerCase();
 if(email.length>254||! /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||d.accept!==true||!['essentials','elite','custom'].includes(d.product_id))return out({error:'Invalid checkout details'},400);
 const v=await (await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify',{method:'POST',body:new URLSearchParams({secret:env.TURNSTILE_SECRET_KEY,response:String(d.challenge||'')})})).json();if(!v.success||v.hostname!==new URL(request.url).hostname||v.action!=='template_paid')return out({error:'Verification failed'},403);
 const db=env.DB;await schema(db);
+const count=await db.prepare("SELECT COUNT(*) n FROM template_orders WHERE email=? AND created_at>=datetime('now','-1 day')").bind(email).first();if(count.n>=10)return out({error:'Daily checkout limit reached; contact support'},429);
 const p=await db.prepare('SELECT * FROM template_products WHERE id=? AND active=1').bind(d.product_id).first();
 if(!p||p.price_cents<100)return out({error:'Product unavailable'},409);
 if(p.id!=='custom'&&(!p.object_key?.startsWith('templates/'+p.id+'/')||!await env.PROJECTS_BUCKET.head(p.object_key)))return out({error:'Product unavailable'},409);
