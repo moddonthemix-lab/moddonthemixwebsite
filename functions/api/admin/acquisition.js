@@ -1,5 +1,6 @@
 const stages=['new','contacted','responded','qualified','submitted','paid','returning','lost'];
 const schema=[
+"CREATE TABLE IF NOT EXISTS acquisition_intelligence (lead_id TEXT PRIMARY KEY, releases_90 INTEGER, instagram_followers INTEGER, engagement REAL, last_release TEXT NOT NULL DEFAULT '', fit INTEGER, budget INTEGER, frequency INTEGER, evidence TEXT NOT NULL DEFAULT '', reviewed_at TEXT DEFAULT CURRENT_TIMESTAMP)",
 "CREATE TABLE IF NOT EXISTS acquisition_leads (id TEXT PRIMARY KEY, name TEXT NOT NULL, instagram TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', genre TEXT NOT NULL DEFAULT '', spotify TEXT NOT NULL DEFAULT '', music_url TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT '', stage TEXT NOT NULL DEFAULT 'new', listeners INTEGER, followers INTEGER, expected_cents INTEGER NOT NULL DEFAULT 0, followup TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '', customer_id TEXT UNIQUE, updated_at TEXT DEFAULT CURRENT_TIMESTAMP, created_at TEXT DEFAULT CURRENT_TIMESTAMP)",
 "CREATE TABLE IF NOT EXISTS acquisition_metrics (id TEXT PRIMARY KEY, lead_id TEXT NOT NULL, listeners INTEGER, followers INTEGER, recorded_at TEXT DEFAULT CURRENT_TIMESTAMP)",
 "CREATE TABLE IF NOT EXISTS acquisition_activity (id TEXT PRIMARY KEY, lead_id TEXT NOT NULL, note TEXT NOT NULL, created_at TEXT DEFAULT CURRENT_TIMESTAMP)",
@@ -18,7 +19,7 @@ const id=()=>crypto.randomUUID();
 try{
 await db.batch(schema.map(s=>db.prepare(s)));
 if(request.method==='GET'&&action==='list'){
-const leads=await db.prepare("SELECT l.*,COALESCE((SELECT SUM(r.amount_cents) FROM payment_records r JOIN projects p ON p.id=r.project_id WHERE p.customer_id=l.customer_id),0) AS actual_cents FROM acquisition_leads l ORDER BY l.updated_at DESC LIMIT 1000").all();
+const leads=await db.prepare("SELECT l.*,i.releases_90,i.instagram_followers,i.engagement,i.last_release,i.fit,i.budget,i.frequency,i.evidence,i.reviewed_at,(SELECT m.listeners FROM acquisition_metrics m WHERE m.lead_id=l.id AND m.listeners IS NOT NULL AND m.recorded_at<=datetime('now','-7 days') ORDER BY m.recorded_at DESC,m.id DESC LIMIT 1) AS prior_listeners,(SELECT m.recorded_at FROM acquisition_metrics m WHERE m.lead_id=l.id AND m.listeners IS NOT NULL AND m.recorded_at<=datetime('now','-7 days') ORDER BY m.recorded_at DESC,m.id DESC LIMIT 1) AS prior_date,(SELECT MAX(m.recorded_at) FROM acquisition_metrics m WHERE m.lead_id=l.id AND m.listeners IS NOT NULL) AS audience_date,COALESCE((SELECT SUM(r.amount_cents) FROM payment_records r JOIN projects p ON p.id=r.project_id WHERE p.customer_id=l.customer_id),0) AS actual_cents FROM acquisition_leads l LEFT JOIN acquisition_intelligence i ON i.lead_id=l.id ORDER BY l.updated_at DESC LIMIT 1000").all();
 const templates=await db.prepare('SELECT * FROM acquisition_templates ORDER BY title').all();
 const customers=await db.prepare("SELECT c.id,c.artist_name,c.instagram,c.email,COUNT(p.id) AS projects,COALESCE(SUM(CASE WHEN p.payment_status='paid' THEN 1 ELSE 0 END),0) AS paid FROM customers c LEFT JOIN projects p ON p.customer_id=c.id GROUP BY c.id ORDER BY c.created_at DESC LIMIT 500").all();
 return reply({leads:leads.results,templates:templates.results,customers:customers.results,telegram:!!(env.TELEGRAM_BOT_TOKEN&&env.TELEGRAM_CHAT_ID)});
@@ -36,6 +37,14 @@ const ops=[db.prepare("INSERT INTO acquisition_leads(id,name,instagram,email,pho
 if((listeners!==null||followers!==null)&&(!old||old.listeners!==listeners||old.followers!==followers||d.snapshot===true))ops.push(db.prepare('INSERT INTO acquisition_metrics(id,lead_id,listeners,followers) VALUES(?,?,?,?)').bind(id(),lead,listeners,followers));
 if(!old||old.stage!==stage)ops.push(db.prepare('INSERT INTO acquisition_activity(id,lead_id,note) VALUES(?,?,?)').bind(id(),lead,old?'Stage: '+old.stage+' → '+stage:'Lead created: '+stage));
 await db.batch(ops);return reply({ok:true,id:lead});
+}
+if(action==='intelligence'){
+const lead=text(d.id),releases=num(d.releases_90),ig=num(d.instagram_followers),engagement=num(d.engagement),fit=num(d.fit),budget=num(d.budget),frequency=num(d.frequency),last=text(d.last_release,10);
+if(!await db.prepare('SELECT id FROM acquisition_leads WHERE id=?').bind(lead).first())return reply({error:'Lead not found'},404);
+const valid=(v,max)=>v===null||Number.isSafeInteger(v)&&v>=0&&v<=max;
+if(!valid(releases,1000)||!valid(ig,10000000000)||!valid(fit,5)||!valid(budget,5)||!valid(frequency,100)||engagement!==null&&(!Number.isFinite(engagement)||engagement<0||engagement>100)||last&&!/^\d{4}-\d{2}-\d{2}$/.test(last))return reply({error:'Invalid intelligence metrics'},400);
+await db.prepare("INSERT INTO acquisition_intelligence(lead_id,releases_90,instagram_followers,engagement,last_release,fit,budget,frequency,evidence) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(lead_id) DO UPDATE SET releases_90=excluded.releases_90,instagram_followers=excluded.instagram_followers,engagement=excluded.engagement,last_release=excluded.last_release,fit=excluded.fit,budget=excluded.budget,frequency=excluded.frequency,evidence=excluded.evidence,reviewed_at=CURRENT_TIMESTAMP").bind(lead,releases,ig,engagement,last,fit,budget,frequency,text(d.evidence,6000)).run();
+return reply({ok:true});
 }
 if(action==='activity'){const lead=text(d.id),note=text(d.note,3000);if(!note||!await db.prepare('SELECT id FROM acquisition_leads WHERE id=?').bind(lead).first())return reply({error:'Invalid activity'},400);await db.prepare('INSERT INTO acquisition_activity(id,lead_id,note) VALUES(?,?,?)').bind(id(),lead,note).run();return reply({ok:true});}
 if(action==='template'){const title=text(d.title,100),body=text(d.body,4000);if(!title||!body)return reply({error:'Title and message required'},400);await db.prepare('INSERT INTO acquisition_templates(id,title,body) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,body=excluded.body').bind(text(d.id)||id(),title,body).run();return reply({ok:true});}
