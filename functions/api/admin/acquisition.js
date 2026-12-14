@@ -1,5 +1,5 @@
 const stages=['new','contacted','responded','qualified','submitted','paid','returning','lost'];
-const schema=[
+export const schema=[
 "CREATE TABLE IF NOT EXISTS acquisition_intelligence (lead_id TEXT PRIMARY KEY, releases_90 INTEGER, instagram_followers INTEGER, engagement REAL, last_release TEXT NOT NULL DEFAULT '', fit INTEGER, budget INTEGER, frequency INTEGER, evidence TEXT NOT NULL DEFAULT '', reviewed_at TEXT DEFAULT CURRENT_TIMESTAMP)",
 "CREATE TABLE IF NOT EXISTS acquisition_leads (id TEXT PRIMARY KEY, name TEXT NOT NULL, instagram TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', genre TEXT NOT NULL DEFAULT '', spotify TEXT NOT NULL DEFAULT '', music_url TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT '', stage TEXT NOT NULL DEFAULT 'new', listeners INTEGER, followers INTEGER, expected_cents INTEGER NOT NULL DEFAULT 0, followup TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '', customer_id TEXT UNIQUE, updated_at TEXT DEFAULT CURRENT_TIMESTAMP, created_at TEXT DEFAULT CURRENT_TIMESTAMP)",
 "CREATE TABLE IF NOT EXISTS acquisition_metrics (id TEXT PRIMARY KEY, lead_id TEXT NOT NULL, listeners INTEGER, followers INTEGER, recorded_at TEXT DEFAULT CURRENT_TIMESTAMP)",
