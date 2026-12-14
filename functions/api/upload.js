@@ -1,7 +1,17 @@
 import {promoPercent,quoteFor} from './promo-rules.js';
 const MAX=5000000000, PART=10000000;
 const hash=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),x=>x.toString(16).padStart(2,'0')).join('');
-export async function onRequestPost({request,env}){
+async function notifySubmission(env,project,amount){
+ if(!env.TELEGRAM_BOT_TOKEN||!env.TELEGRAM_CHAT_ID)return;
+ try{
+ const row=await env.DB.prepare("SELECT c.artist_name,c.instagram,p.service,(SELECT COUNT(*) FROM project_files f WHERE f.project_id=p.id AND f.status='uploaded') AS files FROM projects p JOIN customers c ON c.id=p.customer_id WHERE p.id=?").bind(project).first();
+ if(!row)return;
+ const message=['MODDONTHEMIX - New project submitted','Artist: '+row.artist_name,'Instagram: '+row.instagram,'Service: '+row.service,'Files: '+row.files,'Quote: '+(amount==null?'Custom quote':'$'+(amount/100).toFixed(2)),'Project: '+project,'https://moddonthemix.com/admin.html'].join('\n');
+ const res=await fetch('https://api.telegram.org/bot'+env.TELEGRAM_BOT_TOKEN+'/sendMessage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:env.TELEGRAM_CHAT_ID,text:message.slice(0,4000)})});
+ if(!res.ok)console.warn('Submission notification failed',project,res.status);
+ }catch{console.warn('Submission notification unavailable',project);}
+}
+export async function onRequestPost({request,env,waitUntil}){
  const out=(v,status=200)=>Response.json(v,{status,headers:{'Cache-Control':'no-store'}});
  try{
  const db=env.DB,bucket=env.PROJECTS_BUCKET;
@@ -44,11 +54,12 @@ export async function onRequestPost({request,env}){
  if(action==='submit'&&!admin){
  const p=await db.prepare('SELECT service,notes FROM projects WHERE id=?').bind(project).first();const data=JSON.parse(p.notes||'{}');const songs=Number(data.songs);const direct=p.service!=='custom'&&Number.isInteger(songs)&&songs>=1&&songs<=50;
  const update=db.prepare("UPDATE projects SET status='submitted',updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='uploading' AND EXISTS(SELECT 1 FROM project_files WHERE project_id=? AND status='uploaded') AND NOT EXISTS(SELECT 1 FROM project_files WHERE project_id=? AND status IN ('reserved','uploading'))").bind(project,project,project);
- if(!direct){const result=await update.run();return result.meta.changes?out({project}):out({error:'Uploads incomplete'},409)}
+ if(!direct){const result=await update.run();if(result.meta.changes){waitUntil(notifySubmission(env,project,null));return out({project})}return out({error:'Uploads incomplete'},409)}
  if(!env.ADMIN_TOKEN||env.ADMIN_TOKEN.length<32)return out({error:'Booking not configured'},503);
  const nonce=crypto.randomUUID(),key=await crypto.subtle.importKey('raw',new TextEncoder().encode(env.ADMIN_TOKEN),{name:'HMAC',hash:'SHA-256'},false,['sign']),secret=Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode('review-link-v1:'+nonce))),x=>x.toString(16).padStart(2,'0')).join('');
  const amount=quoteFor(p.service,songs,data.promo);const results=await db.batch([update,db.prepare("INSERT INTO project_finances(project_id,quote_cents) SELECT id,? FROM projects WHERE id=? AND status='submitted' ON CONFLICT(project_id) DO NOTHING").bind(amount,project),db.prepare("INSERT INTO review_links(token_hash,project_id,expires_at,link_nonce) SELECT ?,id,datetime('now','+30 days'),? FROM projects WHERE id=? AND status='submitted' AND NOT EXISTS(SELECT 1 FROM review_links WHERE project_id=? AND revoked_at IS NULL)").bind(await hash(secret),nonce,project,project)]);
  if(!results[0].meta.changes||!results[2].meta.changes)return out({error:'Booking already submitted or uploads incomplete; contact engineer'},409);
+ waitUntil(notifySubmission(env,project,amount));
  return out({project,reviewToken:secret,amount,live:env.STRIPE_MODE==='live'});
  }
  const id=url.searchParams.get('id'),f=await db.prepare("SELECT * FROM project_files WHERE id=? AND project_id=? AND status='uploading'").bind(id,project).first();
