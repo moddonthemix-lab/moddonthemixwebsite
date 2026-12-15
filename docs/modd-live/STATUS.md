@@ -19,3 +19,6 @@ Added drift.mjs proportional buffer controller with smoothed +/-1000 ppm bound, 
 
 ## Recovery milestone
 Listener retries up to six times with exponential delay; buffer reset on interruption. Server close codes 4000 terminal room end, 4001 publisher disconnect. Publisher restart remains manual. Added relay restart and terminal closure integration assertions. Browser reconnect not verified; initial join failure still requires manual retry, credentials reused until room expiry. CI pending. No deployment.
+
+## 48 kHz release scope
+Owner requested maximum 48 kHz; keep current 48 kHz stereo float32 only, defer higher rates and native 44.1 support. CI run 49644434317 on 5723300dc95916273009a156ab2854be7d7d8088 completed successfully (includes drift and relay restart tests). Added retry lifecycle hardening, playback-only nonfinite sample sanitization, and ROUTING.md hardware acceptance checklist. Latest changes not yet verified. No production deployment; actual Pro Tools and iPhone tests pending.
