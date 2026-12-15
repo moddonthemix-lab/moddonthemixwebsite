@@ -9,7 +9,7 @@ const origin=process.env.MODD_LIVE_ORIGIN||'http://localhost:8787';
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const token=()=>randomBytes(32).toString('hex');
 const rooms=new Map(), peers=new Set();
-function end(r){for(const s of r.sockets)s.terminate();rooms.delete(r.id)}
+function end(r){rooms.delete(r.id);for(const s of r.sockets)s.close(4000,'Room ended')}
 const server=http.createServer((req,res)=>{
  res.setHeader('Cache-Control','no-store');res.setHeader('Content-Type','application/json');
  const reply=(code,data)=>{res.writeHead(code);res.end(JSON.stringify(data))};
@@ -42,7 +42,7 @@ wss.on('connection',ws=>{
  ws.on('pong',()=>alive=true);
  const heartbeat=setInterval(()=>{if(!alive)return ws.terminate();alive=false;ws.ping()},15000);
  ws.on('error',()=>ws.terminate());
- ws.on('close',()=>{clearTimeout(deadline);clearInterval(heartbeat);peers.delete(ws);if(room){room.sockets.delete(ws);if(room.pub===ws){room.pub=null;for(const s of room.sockets)s.terminate()}}});
+ ws.on('close',()=>{clearTimeout(deadline);clearInterval(heartbeat);peers.delete(ws);if(room){room.sockets.delete(ws);if(room.pub===ws){room.pub=null;if(rooms.has(room.id))for(const s of room.sockets)s.close(4001,'Publisher disconnected')}}});
  ws.on('message',(data,binary)=>{
  if(!room){
  if(binary||data.length>512)return ws.close(1008);
