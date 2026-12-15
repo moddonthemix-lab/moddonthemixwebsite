@@ -1,0 +1,26 @@
+name: MODD LIVE tests
+on:
+  push:
+    branches: [feature/modd-live-phase1]
+  pull_request:
+    paths:
+      - 'services/modd-live/**'
+      - '.github/workflows/modd-live.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: services/modd-live
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - run: npm test
+      - run: |
+          for file in *.mjs *.js; do node --check "$file"; done
