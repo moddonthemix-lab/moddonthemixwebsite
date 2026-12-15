@@ -14,6 +14,8 @@ test('private relay forwards exact bytes to two listeners',{timeout:15000},async
  const disconnected=once(a,'close');p.terminate();assert.equal((await disconnected)[0],4001);
  const again=await join('listener'),publisher=await join('publisher');
  const packet=Buffer.from(frame(randomBytes(FRAMES*8),0,0n));const received=once(again,'message');publisher.send(packet);assert.deepEqual((await received)[0],packet);
- const closed=once(again,'close');
+ const revoked=once(again,'close');const rotation=await fetch(origin+'/api/live/sessions/'+room.id+'/rotate',{method:'POST',headers:{Origin:origin,Authorization:'Bearer '+secret}});assert.equal(rotation.status,200);assert.equal((await revoked)[0],4000);
+ const invalid=new WebSocket(origin.replace('http','ws')+'/stream',{origin});await once(invalid,'open');const rejected=once(invalid,'close');invalid.send(JSON.stringify({id:room.id,role:'listener',token:room.listener}));assert.equal((await rejected)[0],1008);
+ room.listener=(await rotation.json()).listener;const replacement=await join('listener');const closed=once(replacement,'close');
  const ended=await fetch(origin+'/api/live/sessions/'+room.id+'/end',{method:'POST',headers:{Origin:origin,Authorization:'Bearer '+secret}});assert.equal(ended.status,200);assert.equal((await closed)[0],4000);
 });
