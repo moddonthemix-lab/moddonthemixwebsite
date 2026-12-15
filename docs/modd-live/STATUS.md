@@ -28,3 +28,6 @@ Dockerfile, Compose, Caddy TLS proxy, environment example and exclusions, config
 
 ## Functional beta controls
 CI run 49644963652 on ba1601998ab3181fc073438b2da912eb632a23e6 succeeded, including configured Docker checks. Added authenticated room list, listener count, ingress bytes/frames and recent audio timestamp; host polls every 2 seconds and copies invite. Added integration assertions. Existing admin navigation supports generic data-view/data-page; added MODD LIVE panel linking proposed staging hostname, explicitly not yet deployed. Separate relay owner authentication remains; no SSO or project integration. Latest CI and website regression pending. VPS/DNS and actual hardware tests still required. No merge/deploy.
+
+## Beta invitation controls
+Prior CI 49645934015 on feba0ac6dee43b862cf1abca981dcc87df6f675e succeeded. Shared invite rotation disconnects all guests and invalidates old token, not individual guest revocation. Enforce eight listeners and reject audio after room removal. Added rotation integration assertions. Latest CI pending. Owner must provision VPS and DNS, install compatible BlackHole and validate Pro Tools routing; no secrets in chat/repo. No deployment or merge. Next verify latest CI, then staging and hardware acceptance.
