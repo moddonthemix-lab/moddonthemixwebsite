@@ -11,3 +11,5 @@ Added same-origin host/listener UI, fragment invite links, capture and playback 
 
 ## Reliability milestone
 CI workflow added (c99d4b824a5251da637fc540255ebdb2e08f8629), Node 22 npm test and syntax checks. Integration test now uses IPv4 loopback and tests unauthorized owner and origin (88065ca12bbc7c35543d8fd225a7e43b08c514a5). GitHub Actions run 49643359348 observed in progress; no pass claimed. Added explicit room end and stereo peak text readout (0601330758962cfbe794d498ea24f89b2e5fbe59). Owner credential held in page memory until room ends. Remaining: verify CI, browser hardware tests, reconnect, clock drift, dependency lock, deployment and admin integration. No merge or deployment.
+
+CI verification: run 49643359348, job 152895984451 completed successfully on 88065ca12bbc7c35543d8fd225a7e43b08c514a5. npm install, npm test and syntax checks all succeeded. Later UI changes not covered by that revision; browser and hardware remain unverified.
