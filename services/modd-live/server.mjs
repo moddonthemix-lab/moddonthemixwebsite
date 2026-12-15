@@ -1,4 +1,5 @@
 import http from 'node:http';
+import {readFileSync} from 'node:fs';
 import {randomBytes,createHash,timingSafeEqual} from 'node:crypto';
 import {WebSocketServer,WebSocket} from 'ws';
 import {parse,BYTES} from './protocol.mjs';
@@ -13,6 +14,10 @@ const server=http.createServer((req,res)=>{
  res.setHeader('Cache-Control','no-store');res.setHeader('Content-Type','application/json');
  const reply=(code,data)=>{res.writeHead(code);res.end(JSON.stringify(data))};
  if(req.url==='/health'&&req.method==='GET')return reply(200,{ok:true});
+ const assets={'/':'index.html','/browser.mjs':'browser.mjs','/protocol.mjs':'protocol.mjs','/capture-worklet.js':'capture-worklet.js','/playback-worklet.js':'playback-worklet.js'};
+ if(req.method==='GET'&&Object.hasOwn(assets,req.url)){
+ res.setHeader('Content-Type',req.url==='/'?'text/html; charset=utf-8':'text/javascript; charset=utf-8');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Content-Type-Options','nosniff');res.end(readFileSync(new URL(assets[req.url],import.meta.url)));return;
+ }
  if(req.headers.origin!==origin)return reply(403,{error:'origin'});
  const auth=req.headers.authorization||'';
  if(!timingSafeEqual(Buffer.from(hash(auth)),Buffer.from(hash('Bearer '+secret))))return reply(401,{error:'auth'});
