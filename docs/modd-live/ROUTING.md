@@ -1,0 +1,10 @@
+# First hardware acceptance test (Intel macOS)
+Scope: stereo float32 transport at 48 kHz only. 44.1 kHz sessions may require explicit routing conversion; no native 44.1 transport yet.
+1. Install a compatible BlackHole 2ch virtual audio device from its official distributor. In Audio MIDI Setup set BlackHole and physical interface to 48 kHz. Create a Multi-Output Device with physical interface as clock source and drift correction on BlackHole where available.
+2. In Pro Tools use a compatible playback engine/output routing that sends the final stereo print/master signal to both physical monitoring and BlackHole. Multi-Output Device compatibility varies; verify channel mapping and avoid routing browser output back into BlackHole. Save existing I/O settings first.
+3. From services/modd-live run npm install, then MODD_LIVE_ADMIN_TOKEN="$(openssl rand -hex 32)" npm start (retain the generated token separately for the host UI; alternatively export it before starting). Open http://localhost:8787 in Chrome. Create room, select BlackHole, start broadcast. Open guest link in another tab; monitor guest on headphones or mute local speakers.
+4. Play owned stereo test material: left-only, right-only, silence, sine at -18 dBFS, then music. Verify meters, stereo orientation, no feedback, no clipping, actual reported rates and buffer statistics.
+5. Interrupt guest network, restore, confirm stale buffer cleared and playback resumes; stop publisher, restart manually, confirm guest recovers; end room and confirm guest stops permanently.
+6. Run 30 minutes then two hours. Record underruns, overruns, correction ppm, audible glitches and CPU. Do not claim hardware bit perfection from relay tests.
+7. Remote iPhone test requires HTTPS/WSS deployment and reachable relay. Localhost link cannot be used on another device. Safari support is unverified.
+Acceptance: no unexplained glitches on stable network, correct stereo, bounded buffer, explicit interruptions, no feedback. Record actual device/browser versions and results in TESTING.md.

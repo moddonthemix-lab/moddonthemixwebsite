@@ -1,0 +1,33 @@
+# MODD LIVE — Phase 1 status
+Branch: feature/modd-live-phase1. Base: main. Initial protocol commit 7b00942add3de887d67963847f6f3bd276adba1b; unit test commit f531362bab7de4f5048904fe5edd4436491b737c.
+Repository inspection: admin.html uses bearer token against /api/admin/overview; existing admin modules and project workflows left untouched. Root package.json and wrangler.toml not found. Backend/deployment inspection incomplete.
+Implemented: isolated Node ESM binary relay, 48 kHz stereo float32 fixed 20 ms frames, opaque hashed role credentials, ephemeral rooms, expiry, origin check, queue cap, sequence/sample continuity checks, heartbeat. Local loopback only; no TLS or production integration. Owner secret is separate from existing admin.
+Protocol: 32 byte header, ASCII MODD magic, version 1, format 1 float32 LE, channels 2, reserved zero, LE rate/sequence/u64 sample index/frame count/payload length. Payload interleaved stereo, 7680 bytes. Sequence wraps modulo 2^32. Discontinuity closes publisher and listeners.
+Run: cd services/modd-live; npm install; npm test; set MODD_LIVE_ADMIN_TOKEN to a random 32+ character secret; npm start. Origin defaults to http://localhost:8787. POST /api/live/sessions with Origin and Bearer headers. Connect /stream and send JSON {id,role,token} before binary frames. POST /api/live/sessions/:id/end with owner auth.
+Tests authored, not executed yet. No browser capture/playback, synthetic network integration test, lockfile, real-device validation, production TLS, or admin integration yet. Next: execute tests, add browser host/listener and bounded worklet buffers, synthetic exact-byte relay test, security tests and deployment review. No merge/deploy.
+
+## Browser prototype milestone
+Added same-origin host/listener UI, fragment invite links, capture and playback AudioWorklets, credit-limited queues, 100/250/500/1000 ms initial buffer, receiver monitor gain and metrics. Server asset serving commit dbdbf68dbc2f3443365b67fdeff48c22e655ba56. Added two-listener exact-byte socket integration test. Tests not executed in this session. Open http://localhost:8787/ after starting service; create room with owner token, choose BlackHole stereo input, start broadcast, open invite in second tab. Both contexts require 48 kHz; browser device resampling remains possible. Drift correction, reconnect, explicit room-end UI, hardware tests, lockfile, TLS and production integration remain pending. Capture worklet allocates per frame; not native real-time-safe code. No production deployment. Current commit is the branch HEAD (git rev-parse HEAD).
+
+## Reliability milestone
+CI workflow added (c99d4b824a5251da637fc540255ebdb2e08f8629), Node 22 npm test and syntax checks. Integration test now uses IPv4 loopback and tests unauthorized owner and origin (88065ca12bbc7c35543d8fd225a7e43b08c514a5). GitHub Actions run 49643359348 observed in progress; no pass claimed. Added explicit room end and stereo peak text readout (0601330758962cfbe794d498ea24f89b2e5fbe59). Owner credential held in page memory until room ends. Remaining: verify CI, browser hardware tests, reconnect, clock drift, dependency lock, deployment and admin integration. No merge or deployment.
+
+CI verification: run 49643359348, job 152895984451 completed successfully on 88065ca12bbc7c35543d8fd225a7e43b08c514a5. npm install, npm test and syntax checks all succeeded. Later UI changes not covered by that revision; browser and hardware remain unverified.
+
+## Clock stability milestone
+Added drift.mjs proportional buffer controller with smoothed +/-1000 ppm bound, integrated in playback worklet via linear interpolation after PCM receipt. Transport bytes unchanged; playback is not bit-perfect when corrected. Added two-hour simulated +/-200 ppm mismatch tests (no network jitter or hardware). Linear interpolation is provisional, not mastering-grade SRC. Actual browser behavior and audio quality unverified. CI revision 67bf0f2389b053125b24f4bc1409fe38043f5104 pending verification. Next: reconnect lifecycle, jitter simulation, higher-quality SRC, real device tests. No merge/deploy.
+
+## Recovery milestone
+Listener retries up to six times with exponential delay; buffer reset on interruption. Server close codes 4000 terminal room end, 4001 publisher disconnect. Publisher restart remains manual. Added relay restart and terminal closure integration assertions. Browser reconnect not verified; initial join failure still requires manual retry, credentials reused until room expiry. CI pending. No deployment.
+
+## 48 kHz release scope
+Owner requested maximum 48 kHz; keep current 48 kHz stereo float32 only, defer higher rates and native 44.1 support. CI run 49644434317 on 5723300dc95916273009a156ab2854be7d7d8088 completed successfully (includes drift and relay restart tests). Added retry lifecycle hardening, playback-only nonfinite sample sanitization, and ROUTING.md hardware acceptance checklist. Latest changes not yet verified. No production deployment; actual Pro Tools and iPhone tests pending.
+
+## Staging infrastructure
+Dockerfile, Compose, Caddy TLS proxy, environment example and exclusions, configurable bind, deployment guide and CI container smoke test committed. Proposed live.moddonthemix.com not provisioned. Prior CI run 49644694678 on bd0fa398235ad893268b4bc259735ed630011ccf succeeded. New container CI pending. No VPS, DNS, TLS issuance or deployment performed. Single-instance ephemeral rooms; dependency lock still pending.
+
+## Functional beta controls
+CI run 49644963652 on ba1601998ab3181fc073438b2da912eb632a23e6 succeeded, including configured Docker checks. Added authenticated room list, listener count, ingress bytes/frames and recent audio timestamp; host polls every 2 seconds and copies invite. Added integration assertions. Existing admin navigation supports generic data-view/data-page; added MODD LIVE panel linking proposed staging hostname, explicitly not yet deployed. Separate relay owner authentication remains; no SSO or project integration. Latest CI and website regression pending. VPS/DNS and actual hardware tests still required. No merge/deploy.
+
+## Beta invitation controls
+Prior CI 49645934015 on feba0ac6dee43b862cf1abca981dcc87df6f675e succeeded. Shared invite rotation disconnects all guests and invalidates old token, not individual guest revocation. Enforce eight listeners and reject audio after room removal. Added rotation integration assertions. Latest CI pending. Owner must provision VPS and DNS, install compatible BlackHole and validate Pro Tools routing; no secrets in chat/repo. No deployment or merge. Next verify latest CI, then staging and hardware acceptance.

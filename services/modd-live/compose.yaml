@@ -1,0 +1,25 @@
+services:
+  relay:
+    build: .
+    environment:
+      MODD_LIVE_ADMIN_TOKEN: ${MODD_LIVE_ADMIN_TOKEN:?required}
+      MODD_LIVE_ORIGIN: https://${MODD_LIVE_DOMAIN:?required}
+    restart: unless-stopped
+    mem_limit: 256m
+    security_opt:
+      - no-new-privileges:true
+  proxy:
+    image: caddy:2-alpine
+    environment:
+      MODD_LIVE_DOMAIN: ${MODD_LIVE_DOMAIN:?required}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+volumes:
+  caddy_data:
+  caddy_config:
