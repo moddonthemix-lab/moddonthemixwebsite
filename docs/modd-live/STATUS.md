@@ -16,3 +16,6 @@ CI verification: run 49643359348, job 152895984451 completed successfully on 880
 
 ## Clock stability milestone
 Added drift.mjs proportional buffer controller with smoothed +/-1000 ppm bound, integrated in playback worklet via linear interpolation after PCM receipt. Transport bytes unchanged; playback is not bit-perfect when corrected. Added two-hour simulated +/-200 ppm mismatch tests (no network jitter or hardware). Linear interpolation is provisional, not mastering-grade SRC. Actual browser behavior and audio quality unverified. CI revision 67bf0f2389b053125b24f4bc1409fe38043f5104 pending verification. Next: reconnect lifecycle, jitter simulation, higher-quality SRC, real device tests. No merge/deploy.
+
+## Recovery milestone
+Listener retries up to six times with exponential delay; buffer reset on interruption. Server close codes 4000 terminal room end, 4001 publisher disconnect. Publisher restart remains manual. Added relay restart and terminal closure integration assertions. Browser reconnect not verified; initial join failure still requires manual retry, credentials reused until room expiry. CI pending. No deployment.
