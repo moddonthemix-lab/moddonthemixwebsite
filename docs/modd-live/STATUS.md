@@ -22,3 +22,6 @@ Listener retries up to six times with exponential delay; buffer reset on interru
 
 ## 48 kHz release scope
 Owner requested maximum 48 kHz; keep current 48 kHz stereo float32 only, defer higher rates and native 44.1 support. CI run 49644434317 on 5723300dc95916273009a156ab2854be7d7d8088 completed successfully (includes drift and relay restart tests). Added retry lifecycle hardening, playback-only nonfinite sample sanitization, and ROUTING.md hardware acceptance checklist. Latest changes not yet verified. No production deployment; actual Pro Tools and iPhone tests pending.
+
+## Staging infrastructure
+Dockerfile, Compose, Caddy TLS proxy, environment example and exclusions, configurable bind, deployment guide and CI container smoke test committed. Proposed live.moddonthemix.com not provisioned. Prior CI run 49644694678 on bd0fa398235ad893268b4bc259735ed630011ccf succeeded. New container CI pending. No VPS, DNS, TLS issuance or deployment performed. Single-instance ephemeral rooms; dependency lock still pending.
