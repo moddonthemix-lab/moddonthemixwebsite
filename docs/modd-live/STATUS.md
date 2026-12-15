@@ -25,3 +25,6 @@ Owner requested maximum 48 kHz; keep current 48 kHz stereo float32 only, defer h
 
 ## Staging infrastructure
 Dockerfile, Compose, Caddy TLS proxy, environment example and exclusions, configurable bind, deployment guide and CI container smoke test committed. Proposed live.moddonthemix.com not provisioned. Prior CI run 49644694678 on bd0fa398235ad893268b4bc259735ed630011ccf succeeded. New container CI pending. No VPS, DNS, TLS issuance or deployment performed. Single-instance ephemeral rooms; dependency lock still pending.
+
+## Functional beta controls
+CI run 49644963652 on ba1601998ab3181fc073438b2da912eb632a23e6 succeeded, including configured Docker checks. Added authenticated room list, listener count, ingress bytes/frames and recent audio timestamp; host polls every 2 seconds and copies invite. Added integration assertions. Existing admin navigation supports generic data-view/data-page; added MODD LIVE panel linking proposed staging hostname, explicitly not yet deployed. Separate relay owner authentication remains; no SSO or project integration. Latest CI and website regression pending. VPS/DNS and actual hardware tests still required. No merge/deploy.
