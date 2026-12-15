@@ -24,3 +24,20 @@ jobs:
       - run: npm test
       - run: |
           for file in *.mjs *.js; do node --check "$file"; done
+      - name: Validate deployment configuration
+        run: docker compose config --quiet
+        env:
+          MODD_LIVE_DOMAIN: live.example.com
+          MODD_LIVE_ADMIN_TOKEN: ci-only-not-a-production-secret-123456789
+      - name: Build relay container
+        run: docker build -t modd-live-ci .
+      - name: Smoke test container
+        run: |
+          docker run -d --name modd-live-ci -p 127.0.0.1:18787:8787 -e MODD_LIVE_ADMIN_TOKEN=ci-only-not-a-production-secret-123456789 modd-live-ci
+          trap 'docker rm -f modd-live-ci' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18787/health; then exit 0; fi
+            sleep 1
+          done
+          docker logs modd-live-ci
+          exit 1
