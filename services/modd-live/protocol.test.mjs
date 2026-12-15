@@ -1,0 +1,3 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {frame,parse,FRAMES} from './protocol.mjs';
+test('exact PCM bytes including negative zero',()=>{const p=new Uint8Array(FRAMES*8);const v=new DataView(p.buffer);for(let i=0;i<FRAMES*2;i++)v.setFloat32(i*4,Math.sin(i),true);v.setUint32(0,0x80000000,true);v.setUint32(4,1,true);const f=frame(p,42,960n);const d=parse(f);assert.deepEqual(d.payload,p);assert.equal(d.seq,42);assert.equal(d.index,960n);});
+test('reject malformed frames',()=>{const f=frame(new Uint8Array(FRAMES*8),0,0n);assert.throws(()=>parse(f.subarray(1)));f[6]=1;assert.throws(()=>parse(f));});
