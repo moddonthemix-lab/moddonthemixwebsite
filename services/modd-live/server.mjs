@@ -18,9 +18,10 @@ const server=http.createServer((req,res)=>{
  if(req.method==='GET'&&Object.hasOwn(assets,req.url)){
  res.setHeader('Content-Type',req.url==='/'?'text/html; charset=utf-8':'text/javascript; charset=utf-8');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Content-Type-Options','nosniff');res.end(readFileSync(new URL(assets[req.url],import.meta.url)));return;
  }
- if(req.headers.origin!==origin)return reply(403,{error:'origin'});
+ if(req.headers.origin!==origin&&!(req.method==='GET'&&!req.headers.origin&&req.headers['sec-fetch-site']==='same-origin'))return reply(403,{error:'origin'});
  const auth=req.headers.authorization||'';
  if(!timingSafeEqual(Buffer.from(hash(auth)),Buffer.from(hash('Bearer '+secret))))return reply(401,{error:'auth'});
+ if(req.method==='GET'&&req.url==='/api/live/sessions')return reply(200,{sessions:[...rooms.values()].map(r=>({id:r.id,expires:r.expires,listeners:[...r.sockets].filter(s=>s!==r.pub).length,publisherConnected:!!r.pub,frames:r.frames||0,bytes:r.bytes||0,lastAudio:r.lastAudio||null}))});
  if(req.method==='POST'&&req.url==='/api/live/sessions'){
  if(rooms.size>=16)return reply(429,{error:'room limit'});
  const id=token(),publisher=token(),listener=token();
@@ -52,7 +53,7 @@ wss.on('connection',ws=>{
  }
  if(role!=='publisher'||!binary||room.expires<=Date.now())return ws.close(1008);
  if(Date.now()-windowStart>=1000){windowStart=Date.now();count=0}if(++count>100)return ws.close(1008);
- try{const f=parse(data);if(last&&(f.seq!==((last.seq+1)>>>0)||f.index!==last.index+960n))throw Error('discontinuity');last=f;
+ try{const f=parse(data);if(last&&(f.seq!==((last.seq+1)>>>0)||f.index!==last.index+960n))throw Error('discontinuity');last=f;room.frames=(room.frames||0)+1;room.bytes=(room.bytes||0)+data.byteLength;room.lastAudio=Date.now();
  for(const s of room.sockets){if(s===ws||s.readyState!==WebSocket.OPEN)continue;if(s.bufferedAmount>BYTES*25)s.terminate();else s.send(data,{binary:true})}
  }catch{ws.close(1008)}
  });
