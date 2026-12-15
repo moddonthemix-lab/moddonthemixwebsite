@@ -28,6 +28,8 @@ const server=http.createServer((req,res)=>{
  rooms.set(id,{id,publisher:hash(publisher),listener:hash(listener),expires:Date.now()+7200000,sockets:new Set(),pub:null});
  return reply(201,{id,publisher,listener,expiresIn:7200});
  }
+ const rotate=/^\/api\/live\/sessions\/([a-f0-9]{64})\/rotate$/.exec(req.url);
+ if(req.method==='POST'&&rotate&&rooms.has(rotate[1])){const r=rooms.get(rotate[1]);const listener=token();r.listener=hash(listener);for(const s of r.sockets)if(s!==r.pub)s.close(4000,'Invitation revoked');return reply(200,{listener})}
  const match=/^\/api\/live\/sessions\/([a-f0-9]{64})\/end$/.exec(req.url);
  if(req.method==='POST'&&match&&rooms.has(match[1])){end(rooms.get(match[1]));return reply(200,{ended:true})}
  reply(404,{error:'not found'});
@@ -48,10 +50,10 @@ wss.on('connection',ws=>{
  if(!room){
  if(binary||data.length>512)return ws.close(1008);
  try{const a=JSON.parse(data.toString());const r=rooms.get(a.id);
- if(!r||r.expires<=Date.now()||!['publisher','listener'].includes(a.role)||typeof a.token!=='string'||hash(a.token)!==r[a.role]||r.sockets.size>=9||(a.role==='publisher'&&r.pub))return ws.close(1008);
+ if(!r||r.expires<=Date.now()||!['publisher','listener'].includes(a.role)||typeof a.token!=='string'||hash(a.token)!==r[a.role]||r.sockets.size>=9||(a.role==='listener'&&[...r.sockets].filter(s=>s!==r.pub).length>=8)||(a.role==='publisher'&&r.pub))return ws.close(1008);
  room=r;role=a.role;r.sockets.add(ws);if(role==='publisher')r.pub=ws;clearTimeout(deadline);ws.send(JSON.stringify({type:'ready',role}));}catch{ws.close(1008)}return;
  }
- if(role!=='publisher'||!binary||room.expires<=Date.now())return ws.close(1008);
+ if(role!=='publisher'||!binary||!rooms.has(room.id)||room.expires<=Date.now())return ws.close(1008);
  if(Date.now()-windowStart>=1000){windowStart=Date.now();count=0}if(++count>100)return ws.close(1008);
  try{const f=parse(data);if(last&&(f.seq!==((last.seq+1)>>>0)||f.index!==last.index+960n))throw Error('discontinuity');last=f;room.frames=(room.frames||0)+1;room.bytes=(room.bytes||0)+data.byteLength;room.lastAudio=Date.now();
  for(const s of room.sockets){if(s===ws||s.readyState!==WebSocket.OPEN)continue;if(s.bufferedAmount>BYTES*25)s.terminate();else s.send(data,{binary:true})}
