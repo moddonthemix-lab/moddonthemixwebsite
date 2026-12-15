@@ -58,4 +58,4 @@ wss.on('connection',ws=>{
  });
 });
 setInterval(()=>{for(const r of rooms.values())if(r.expires<=Date.now())end(r)},1000).unref();
-server.listen(Number(process.env.PORT||8787),'127.0.0.1');
+server.listen(Number(process.env.PORT||8787),process.env.MODD_LIVE_BIND||'127.0.0.1');
